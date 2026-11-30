@@ -1,1 +1,13 @@
+# Classes compiladas
+out/
 *.class
+
+# Dados gerados ao executar (recriados automaticamente na primeira execução)
+dados/
+relatorios/
+fontes.txt
+
+# IDEs
+.idea/
+*.iml
+.vscode/
