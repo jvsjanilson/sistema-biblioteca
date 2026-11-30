@@ -50,7 +50,6 @@ public class Sala implements Identificavel, Serializable {
         this.fechamento = fechamento;
     }
 
-    /** Regras próprias da sala: horário de funcionamento e lotação. */
     public void validarUso(LocalTime inicio, LocalTime fim, int participantes) throws RegraNegocioException {
         if (!ativa) {
             throw new RegraNegocioException("A sala " + nome + " está desativada.");
