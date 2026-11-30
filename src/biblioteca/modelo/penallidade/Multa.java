@@ -34,10 +34,6 @@ public class Multa extends Penalidade {
         dataQuitacao = hoje;
     }
 
-    /**
-     * Perdão da multa por um atendente. Ninguém abona a própria multa (conflito de interesse),
-     * e o abono exige justificativa registrada.
-     */
     public void abonar(Usuario atendente, String justificativa, LocalDate hoje)
             throws AcessoNegadoException, ValidacaoException, TransicaoInvalidaException {
         if (atendente.equals(getLeitor())) {
