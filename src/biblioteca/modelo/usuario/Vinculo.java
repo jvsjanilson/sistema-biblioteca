@@ -1,3 +1,5 @@
+package biblioteca.modelo.usuario;
+
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.Optional;

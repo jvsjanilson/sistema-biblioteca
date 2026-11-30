@@ -1,3 +1,5 @@
+package biblioteca.modelo.usuario;
+
 public enum Perfil {
     LEITOR("Leitor"),
     BIBLIOTECARIO("Atendimento da biblioteca");

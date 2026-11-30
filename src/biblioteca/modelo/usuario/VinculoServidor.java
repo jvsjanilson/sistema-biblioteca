@@ -1,3 +1,5 @@
+package biblioteca.modelo.usuario;
+
 import biblioteca.excecao.ExemplarIndisponivelException;
 import biblioteca.excecao.RegraNegocioException;
 import biblioteca.excecao.ValidacaoException;

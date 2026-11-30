@@ -1,3 +1,5 @@
+package biblioteca.modelo.usuario;
+
 import java.util.Optional;
 
 import biblioteca.excecao.ValidacaoException;

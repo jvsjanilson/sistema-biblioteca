@@ -1,3 +1,5 @@
+package biblioteca.modelo.usuario;
+
 import java.io.Serializable;
 import java.util.Collections;
 import java.util.EnumSet;

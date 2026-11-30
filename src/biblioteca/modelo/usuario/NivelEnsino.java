@@ -1,3 +1,5 @@
+package biblioteca.modelo.usuario;
+
 public enum NivelEnsino {
     GRADUACAO("graduação"),
     POS_GRADUACAO("pós-graduação");
