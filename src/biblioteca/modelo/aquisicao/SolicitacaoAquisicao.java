@@ -1,4 +1,4 @@
-package biblioteca.aquisicao;
+package biblioteca.modelo.aquisicao;
 
 import java.io.Serializable;
 import java.time.LocalDate;

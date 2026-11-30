@@ -1,4 +1,4 @@
-package biblioteca.aquisicao;
+package biblioteca.modelo.aquisicao;
 
 public enum StatusSolicitacao {
     PENDENTE("pendente"),
