@@ -12,10 +12,6 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Coleção genérica de entidades com ID sequencial. Uma única implementação atende usuários,
- * obras, empréstimos, reservas etc., graças ao parâmetro de tipo T.
- */
 public class Repositorio<T extends Identificavel & Serializable> implements Serializable {
     private static final long serialVersionUID = 1L;
 
