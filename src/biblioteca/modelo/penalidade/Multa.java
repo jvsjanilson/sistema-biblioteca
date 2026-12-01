@@ -1,4 +1,4 @@
-package biblioteca.modelo.penallidade;
+package biblioteca.modelo.penalidade;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

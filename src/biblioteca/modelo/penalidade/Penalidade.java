@@ -1,4 +1,4 @@
-package biblioteca.modelo.penallidade;
+package biblioteca.modelo.penalidade;
 
 import java.io.Serializable;
 import java.time.LocalDate;

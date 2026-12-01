@@ -1,4 +1,4 @@
-package biblioteca.modelo.penallidade;
+package biblioteca.modelo.penalidade;
 
 public enum StatusMulta {
     PENDENTE("pendente"),
