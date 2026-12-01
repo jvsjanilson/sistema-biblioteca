@@ -378,18 +378,6 @@ As situações partem dos estudos de caso discutidos em aula, principalmente o d
 - **Crescimento do acervo** (estudos de caso de escala e de busca em 10 mil registros): `Repositorio` busca percorrendo a lista inteira, e cada alteração regrava o arquivo completo. Com dezenas de milhares de registros, isso fica lento. Mitigação prevista: índices em `Map` por ID e login e, depois, um banco de dados.
 - **Dois terminais ao mesmo tempo** (estudo de caso de ID único e *race condition*): o sistema é de um usuário por vez. Duas instâncias abertas gravariam o mesmo arquivo, e a última apagaria as alterações da outra.
 
-## Roteiro sugerido para a apresentação
-
-1. **Catálogo público:** pesquise "Houaiss" e mostre que é de consulta local.
-2. **Login com dois perfis:** entre como `lia`, escolha *Atendimento* e tente registrar um empréstimo para ela mesma (risco 2).
-3. **Fila:** entre como `admin` (Atendimento). Em *Relatórios → Alta demanda*, "Código Limpo" aparece com sugestão de compra (1 exemplar, 1 leitora na fila). Depois registre a devolução do exemplar do Rui: ele vai para Ana (risco 4). Por fim, tente emprestar o mesmo livro a outra pessoa.
-4. **Multa:** devolva o "Java: Como Programar" da Lia (3 dias de atraso). Em *Pendências*, tente abonar entrando como `lia` (bloqueado) e depois como `admin` (permitido).
-5. **Bloqueios polimórficos:** tente emprestar algo para `pedro` (multa) e para `davi` (vínculo vencido). Entre como `pedro` e tente entrar numa fila (suspensão).
-6. **Salas:** entre como `ana` e agende a Sala Multimídia 1 para amanhã das 14h30 às 15h30 (conflito); depois, das 16h às 17h.
-7. **Solicitação de compra:** como `ana`, solicite "Engenharia de Software" (vira interessada). Como `admin`, aprove e cadastre a obra: a solicitação passa a "adquirida".
-8. **Privilégio antigo:** como `admin`, edite a Lia e responda que ela não é mais bolsista: o sistema exige revogar o perfil de atendimento antes (risco 3).
-9. **Nada consta:** emita para `carla` (sem pendências, gera o `.txt`) e tente para `ana` (recusado, ela está com um livro).
-
 ## Limitações conhecidas
 
 - Interface apenas pelo terminal; um único usuário por vez.
