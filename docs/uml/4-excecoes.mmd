@@ -1,0 +1,28 @@
+classDiagram
+    direction TB
+    class Exception
+    class BibliotecaException
+    class ValidacaoException
+    class AcessoNegadoException
+    class EntidadeNaoEncontradaException
+    class PersistenciaException
+    class RegraNegocioException
+    class TransicaoInvalidaException
+    class ExemplarIndisponivelException
+    class LimiteExcedidoException
+    class LeitorBloqueadoException
+    class HorarioIndisponivelException
+    class DuplicidadeException
+
+    Exception <|-- BibliotecaException
+    BibliotecaException <|-- ValidacaoException
+    BibliotecaException <|-- AcessoNegadoException
+    BibliotecaException <|-- EntidadeNaoEncontradaException
+    BibliotecaException <|-- PersistenciaException
+    BibliotecaException <|-- RegraNegocioException
+    RegraNegocioException <|-- TransicaoInvalidaException
+    RegraNegocioException <|-- ExemplarIndisponivelException
+    RegraNegocioException <|-- LimiteExcedidoException
+    RegraNegocioException <|-- LeitorBloqueadoException
+    RegraNegocioException <|-- HorarioIndisponivelException
+    RegraNegocioException <|-- DuplicidadeException

@@ -1,0 +1,424 @@
+classDiagram
+    direction TB
+    %% ==== DOMÍNIO ====
+
+    %% ================= USUÁRIOS =================
+    class Usuario {
+        -int id
+        -String nome
+        -String login
+        -String senha
+        -EnumSet~Perfil~ perfis
+        -boolean ativo
+        +autenticar(senha) boolean
+        +concederAtendimento()
+        +revogarAtendimento()
+        +desativar()
+        +possuiPerfil(Perfil) boolean
+    }
+    class Perfil {
+        <<enumeration>>
+        LEITOR
+        BIBLIOTECARIO
+    }
+    class Vinculo {
+        <<abstract>>
+        -String identificador
+        -boolean ativo
+        +validarEmprestimo(Obra, long, LocalDate)
+        +calcularDataDevolucao(Obra, LocalDate) LocalDate
+        +estaVigente(LocalDate) boolean
+        +permiteLevar(Obra) boolean
+        #validarRegrasEspecificas(Obra)
+        +getLimiteEmprestimos()* int
+        #getPrazoEmprestimoDias()* int
+        +podeReceberPerfilAtendimento()* boolean
+        +getLimiteSolicitacoesAquisicao()* int
+        +getAreaInteresse() Optional~AreaConhecimento~
+    }
+    class VinculoAluno {
+        -String curso
+        -NivelEnsino nivel
+        -AreaConhecimento area
+        -LocalDate dataPrevistaConclusao
+        -boolean bolsistaBiblioteca
+        +estaVigente(LocalDate) boolean
+        #validarRegrasEspecificas(Obra)
+    }
+    class VinculoDocente {
+        -String departamento
+        -AreaConhecimento area
+    }
+    class VinculoServidor {
+        -String setor
+        -boolean lotadoNaBiblioteca
+        #validarRegrasEspecificas(Obra)
+    }
+    class NivelEnsino {
+        <<enumeration>>
+        GRADUACAO
+        POS_GRADUACAO
+    }
+
+    %% ================= ACERVO =================
+    class Obra {
+        <<abstract>>
+        -int id
+        -String titulo
+        -String autor
+        -int ano
+        -AreaConhecimento area
+        -BigDecimal valorReposicao
+        -boolean ativa
+        +adicionarExemplar(String) Exemplar
+        +desativar()
+        +calcularMulta(long) BigDecimal
+        +buscarExemplarDisponivel() Optional~Exemplar~
+        +getMultaDiaria()* BigDecimal
+        +getLimiteRenovacoes()* int
+        +getPrazoMaximoDias()* int
+        +podeCircular(LocalDate)* boolean
+        +isMaterialDePesquisa()* boolean
+    }
+    class Livro {
+        -String editora
+        -boolean obraReferencia
+    }
+    class Periodico {
+        -int volume
+        -int numero
+    }
+    class Exemplar {
+        -String tombo
+        -SituacaoExemplar situacao
+        +emprestar()
+        +disponibilizar()
+        +separarParaReserva()
+        +enviarParaManutencao()
+        +registrarExtravio()
+        +baixar()
+        -mudarPara(SituacaoExemplar)
+    }
+    class SituacaoExemplar {
+        <<enumeration>>
+        DISPONIVEL
+        EMPRESTADO
+        AGUARDANDO_RETIRADA
+        EM_MANUTENCAO
+        EXTRAVIADO
+        BAIXADO
+        +podeMudarPara(SituacaoExemplar) boolean
+    }
+    class AreaConhecimento {
+        <<enumeration>>
+        CIENCIAS_EXATAS
+        TECNOLOGIA
+        CIENCIAS_BIOLOGICAS
+        CIENCIAS_DA_SAUDE
+        CIENCIAS_HUMANAS
+        CIENCIAS_SOCIAIS_APLICADAS
+        LETRAS_E_ARTES
+    }
+
+    %% ================= CIRCULAÇÃO =================
+    class Emprestimo {
+        -int id
+        -LocalDate dataEmprestimo
+        -LocalDate dataPrevistaDevolucao
+        -LocalDate dataEncerramento
+        -int renovacoes
+        -StatusEmprestimo status
+        +renovar(LocalDate, LocalDate)
+        +registrarDevolucao(LocalDate) long
+        +registrarExtravio(LocalDate)
+        +estaAtrasado(LocalDate) boolean
+        +calcularMultaEstimada(LocalDate) BigDecimal
+    }
+    class StatusEmprestimo {
+        <<enumeration>>
+        ATIVO
+        DEVOLVIDO
+        EXTRAVIADO
+    }
+    class Reserva {
+        -int id
+        -LocalDate dataReserva
+        -StatusReserva status
+        -LocalDate prazoRetirada
+        +disponibilizar(Exemplar, LocalDate)
+        +registrarRetirada()
+        +expirar(LocalDate) Exemplar
+        +cancelar() Exemplar
+    }
+    class StatusReserva {
+        <<enumeration>>
+        NA_FILA
+        AGUARDANDO_RETIRADA
+        ATENDIDA
+        EXPIRADA
+        CANCELADA
+    }
+
+    %% ================= PENALIDADES =================
+    class Penalidade {
+        <<abstract>>
+        -int id
+        -LocalDate dataRegistro
+        -String motivo
+        +estaAtiva(LocalDate)* boolean
+        +bloqueiaEmprestimo(LocalDate)* boolean
+        +bloqueiaReservas(LocalDate)* boolean
+        +descreverSituacao(LocalDate)* String
+        +getResumo()* String
+    }
+    class Multa {
+        -BigDecimal valor
+        -StatusMulta status
+        -LocalDate dataQuitacao
+        -String justificativaAbono
+        +pagar(LocalDate)
+        +abonar(Usuario, String, LocalDate)
+    }
+    class Suspensao {
+        -LocalDate dataInicio
+        -LocalDate dataFim
+        +diasRestantes(LocalDate) long
+    }
+    class StatusMulta {
+        <<enumeration>>
+        PENDENTE
+        PAGA
+        ABONADA
+    }
+
+    %% ================= SALAS =================
+    class Sala {
+        -int id
+        -String nome
+        -int capacidadeMinima
+        -int capacidadeMaxima
+        -String recursos
+        -LocalTime abertura
+        -LocalTime fechamento
+        -boolean ativa
+        +validarUso(LocalTime, LocalTime, int)
+        +desativar()
+    }
+    class AgendamentoSala {
+        -int id
+        -LocalDate data
+        -LocalTime inicio
+        -LocalTime fim
+        -int participantes
+        -StatusAgendamento status
+        +conflitaCom(Sala, LocalDate, LocalTime, LocalTime) boolean
+        +registrarEntrada(LocalDateTime)
+        +registrarSaida()
+        +cancelar(LocalDateTime)
+        +registrarNaoComparecimento(LocalDateTime)
+    }
+    class StatusAgendamento {
+        <<enumeration>>
+        AGENDADO
+        EM_USO
+        CONCLUIDO
+        CANCELADO
+        NAO_COMPARECEU
+    }
+
+    %% ================= AQUISIÇÕES =================
+    class SolicitacaoAquisicao {
+        -int id
+        -String titulo
+        -String autor
+        -String justificativa
+        -LocalDate dataSolicitacao
+        -StatusSolicitacao status
+        -String motivoRecusa
+        +registrarInteresse(Usuario)
+        +aprovar(Usuario)
+        +recusar(Usuario, String)
+        +registrarAquisicao(Obra)
+    }
+    class StatusSolicitacao {
+        <<enumeration>>
+        PENDENTE
+        APROVADA
+        ADQUIRIDA
+        RECUSADA
+    }
+
+    %% ================= RELAÇÕES =================
+    Vinculo <|-- VinculoAluno
+    Vinculo <|-- VinculoDocente
+    Vinculo <|-- VinculoServidor
+    Obra <|-- Livro
+    Obra <|-- Periodico
+    Penalidade <|-- Multa
+    Penalidade <|-- Suspensao
+
+    Usuario "1" *-- "1" Vinculo : vinculo
+    Usuario "1" --> "1..2" Perfil : perfis
+    VinculoAluno --> NivelEnsino
+    VinculoAluno --> AreaConhecimento
+    VinculoDocente --> AreaConhecimento
+
+    Obra "1" *-- "1..*" Exemplar : exemplares
+    Obra "*" --> "1" AreaConhecimento
+    Exemplar --> SituacaoExemplar
+
+    Emprestimo "*" --> "1" Usuario : leitor
+    Emprestimo "*" --> "1" Usuario : atendente
+    Emprestimo "*" --> "1" Exemplar
+    Emprestimo --> StatusEmprestimo
+
+    Reserva "*" --> "1" Usuario : leitor
+    Reserva "*" --> "1" Obra
+    Reserva "0..1" --> "0..1" Exemplar : exemplarSeparado
+    Reserva --> StatusReserva
+
+    Penalidade "*" --> "1" Usuario : leitor
+    Multa "0..1" --> "1" Emprestimo : origem
+    Multa "*" --> "0..1" Usuario : abonadaPor
+    Multa --> StatusMulta
+
+    AgendamentoSala "*" --> "1" Sala
+    AgendamentoSala "*" --> "1" Usuario : responsavel
+    AgendamentoSala --> StatusAgendamento
+
+    SolicitacaoAquisicao "*" --> "1" Usuario : solicitante
+    SolicitacaoAquisicao "*" o-- "1..*" Usuario : interessados
+    SolicitacaoAquisicao "0..1" --> "0..1" Obra : obraAdquirida
+    SolicitacaoAquisicao "*" --> "1" AreaConhecimento
+    SolicitacaoAquisicao --> StatusSolicitacao
+
+    %% ==== IDENTIFICAVEL E REPOSITÓRIO ====
+
+    class Identificavel {
+        <<interface>>
+        +getId() int
+    }
+    class Repositorio~T~ {
+        -String nomeEntidade
+        -List~T~ itens
+        -int proximoId
+        +gerarId() int
+        +adicionar(T)
+        +buscar(int) T
+        +listar() List~T~
+        +filtrar(Predicate~T~) List~T~
+    }
+
+    Repositorio ..> Identificavel : T extends Identificavel
+    Identificavel <|.. Usuario
+    Identificavel <|.. Obra
+    Identificavel <|.. Emprestimo
+    Identificavel <|.. Reserva
+    Identificavel <|.. Penalidade
+    Identificavel <|.. Sala
+    Identificavel <|.. AgendamentoSala
+    Identificavel <|.. SolicitacaoAquisicao
+
+    %% ==== CAMADAS ====
+
+    class Main
+    class TelaInicial
+    class MenuBase {
+        <<abstract>>
+        #executar(Acao)
+        #consultarAcervo(ModoConsulta)
+        #selecionarUsuario(String) Usuario
+    }
+    class MenuLeitor
+    class MenuAtendimento
+    class Entrada {
+        +lerObrigatorio(String) String
+        +lerOpcional(String, String) String
+        +lerSenha(String) String
+        +selecionar(String, List~T~, Function, Function) T
+    }
+
+    class Servicos
+    class Sessao {
+        -Usuario usuario
+        -Perfil perfil
+    }
+    class ServicoBase {
+        <<abstract>>
+        #exigirAtendimento() Usuario
+        #exigirLeitor() Usuario
+        #exigirDonoOuAtendimento(Usuario)
+        #salvarAposAlteracao()
+        #destinarExemplar(Exemplar) String
+        #aplicarSuspensao(Usuario, int, String) Suspensao
+    }
+    class AutenticacaoServico
+    class UsuarioServico
+    class AcervoServico
+    class CirculacaoServico
+    class PenalidadeServico
+    class SalaServico
+    class AquisicaoServico
+    class RelatorioServico
+    class BaseDados
+    class ArquivoDados {
+        +carregar() BaseDados
+        +salvar(BaseDados)
+    }
+    class DadosIniciais
+
+    Main --> ArquivoDados
+    Main --> Servicos
+    Main --> TelaInicial
+    MenuBase <|-- TelaInicial
+    MenuBase <|-- MenuLeitor
+    MenuBase <|-- MenuAtendimento
+    MenuBase --> Entrada
+    MenuBase --> Servicos
+
+    Servicos *-- Sessao
+    Servicos *-- "8" ServicoBase
+    ServicoBase <|-- AutenticacaoServico
+    ServicoBase <|-- UsuarioServico
+    ServicoBase <|-- AcervoServico
+    ServicoBase <|-- CirculacaoServico
+    ServicoBase <|-- PenalidadeServico
+    ServicoBase <|-- SalaServico
+    ServicoBase <|-- AquisicaoServico
+    ServicoBase <|-- RelatorioServico
+    ServicoBase --> BaseDados
+    ServicoBase --> Sessao
+    ServicoBase --> ArquivoDados
+
+    BaseDados *-- "8" Repositorio
+    ArquivoDados ..> BaseDados : serializa
+    ArquivoDados ..> DadosIniciais : primeira execução
+
+    %% ==== EXCEÇÕES ====
+    class Exception
+    class BibliotecaException
+    class ValidacaoException
+    class AcessoNegadoException
+    class EntidadeNaoEncontradaException
+    class PersistenciaException
+    class RegraNegocioException
+    class TransicaoInvalidaException
+    class ExemplarIndisponivelException
+    class LimiteExcedidoException
+    class LeitorBloqueadoException
+    class HorarioIndisponivelException
+    class DuplicidadeException
+
+    Exception <|-- BibliotecaException
+    BibliotecaException <|-- ValidacaoException
+    BibliotecaException <|-- AcessoNegadoException
+    BibliotecaException <|-- EntidadeNaoEncontradaException
+    BibliotecaException <|-- PersistenciaException
+    BibliotecaException <|-- RegraNegocioException
+    RegraNegocioException <|-- TransicaoInvalidaException
+    RegraNegocioException <|-- ExemplarIndisponivelException
+    RegraNegocioException <|-- LimiteExcedidoException
+    RegraNegocioException <|-- LeitorBloqueadoException
+    RegraNegocioException <|-- HorarioIndisponivelException
+    RegraNegocioException <|-- DuplicidadeException
+

@@ -1,0 +1,83 @@
+classDiagram
+    direction TB
+
+    class Main
+    class TelaInicial
+    class MenuBase {
+        <<abstract>>
+        #executar(Acao)
+        #consultarAcervo(ModoConsulta)
+        #selecionarUsuario(String) Usuario
+    }
+    class MenuLeitor
+    class MenuAtendimento
+    class Entrada {
+        +lerObrigatorio(String) String
+        +lerOpcional(String, String) String
+        +lerSenha(String) String
+        +selecionar(String, List~T~, Function, Function) T
+    }
+
+    class Servicos
+    class Sessao {
+        -Usuario usuario
+        -Perfil perfil
+    }
+    class ServicoBase {
+        <<abstract>>
+        #exigirAtendimento() Usuario
+        #exigirLeitor() Usuario
+        #exigirDonoOuAtendimento(Usuario)
+        #salvarAposAlteracao()
+        #destinarExemplar(Exemplar) String
+        #aplicarSuspensao(Usuario, int, String) Suspensao
+    }
+    class AutenticacaoServico
+    class UsuarioServico
+    class AcervoServico
+    class CirculacaoServico
+    class PenalidadeServico
+    class SalaServico
+    class AquisicaoServico
+    class RelatorioServico
+
+    class Repositorio~T~ {
+        -List~T~ itens
+        -int proximoId
+        +gerarId() int
+        +buscar(int) T
+        +filtrar(Predicate~T~) List~T~
+    }
+    class BaseDados
+    class ArquivoDados {
+        +carregar() BaseDados
+        +salvar(BaseDados)
+    }
+    class DadosIniciais
+
+    Main --> ArquivoDados
+    Main --> Servicos
+    Main --> TelaInicial
+    MenuBase <|-- TelaInicial
+    MenuBase <|-- MenuLeitor
+    MenuBase <|-- MenuAtendimento
+    MenuBase --> Entrada
+    MenuBase --> Servicos
+
+    Servicos *-- Sessao
+    Servicos *-- "8" ServicoBase
+    ServicoBase <|-- AutenticacaoServico
+    ServicoBase <|-- UsuarioServico
+    ServicoBase <|-- AcervoServico
+    ServicoBase <|-- CirculacaoServico
+    ServicoBase <|-- PenalidadeServico
+    ServicoBase <|-- SalaServico
+    ServicoBase <|-- AquisicaoServico
+    ServicoBase <|-- RelatorioServico
+    ServicoBase --> BaseDados
+    ServicoBase --> Sessao
+    ServicoBase --> ArquivoDados
+
+    BaseDados *-- "8" Repositorio
+    ArquivoDados ..> BaseDados : serializa
+    ArquivoDados ..> DadosIniciais : primeira execução

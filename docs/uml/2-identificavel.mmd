@@ -1,0 +1,27 @@
+classDiagram
+    direction TB
+
+    class Identificavel {
+        <<interface>>
+        +getId() int
+    }
+    class Repositorio~T~ {
+        -String nomeEntidade
+        -List~T~ itens
+        -int proximoId
+        +gerarId() int
+        +adicionar(T)
+        +buscar(int) T
+        +listar() List~T~
+        +filtrar(Predicate~T~) List~T~
+    }
+
+    Repositorio ..> Identificavel : T extends Identificavel
+    Identificavel <|.. Usuario
+    Identificavel <|.. Obra
+    Identificavel <|.. Emprestimo
+    Identificavel <|.. Reserva
+    Identificavel <|.. Penalidade
+    Identificavel <|.. Sala
+    Identificavel <|.. AgendamentoSala
+    Identificavel <|.. SolicitacaoAquisicao
