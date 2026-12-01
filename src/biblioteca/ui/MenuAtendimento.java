@@ -97,10 +97,6 @@ class MenuAtendimento extends MenuBase {
         });
     }
 
-    // =====================================================================
-    // USUÁRIOS
-    // =====================================================================
-
     private void menuUsuarios() {
         while (true) {
             titulo("USUÁRIOS");
@@ -210,7 +206,8 @@ class MenuAtendimento extends MenuBase {
         System.out.println("  Vínculo: " + u.getVinculo() + " | " + u.getVinculo().getDetalhes());
         System.out.println("  Vigente: " + (u.getVinculo().estaVigente(hoje()) ? "sim" : "não")
                 + " | limite de " + u.getVinculo().getLimiteEmprestimos() + " empréstimos simultâneos");
-        System.out.println("  Perfis: " + u.getPerfis().stream().map(Perfil::getDescricao).collect(Collectors.joining(", ")));
+        System.out.println(
+                "  Perfis: " + u.getPerfis().stream().map(Perfil::getDescricao).collect(Collectors.joining(", ")));
         System.out.println("  Situação da conta: " + (u.isAtivo() ? "ativa" : "desativada"));
     }
 
@@ -257,10 +254,6 @@ class MenuAtendimento extends MenuBase {
             sucesso("Perfil de atendimento revogado de " + u.getNome() + ".");
         }
     }
-
-    // =====================================================================
-    // ACERVO
-    // =====================================================================
 
     private void menuAcervo() {
         while (true) {
@@ -408,7 +401,8 @@ class MenuAtendimento extends MenuBase {
                         Exemplar e = selecionarExemplar(x -> x.getSituacao() == SituacaoExemplar.DISPONIVEL
                                 || x.getSituacao() == SituacaoExemplar.EM_MANUTENCAO
                                 || x.getSituacao() == SituacaoExemplar.EXTRAVIADO);
-                        if (e != null && entrada.lerSimNao("A baixa é definitiva. Confirmar baixa de " + e.getTombo() + "?")) {
+                        if (e != null && entrada
+                                .lerSimNao("A baixa é definitiva. Confirmar baixa de " + e.getTombo() + "?")) {
                             servicos.acervo().baixarExemplar(e.getTombo());
                             sucesso("Exemplar " + e.getTombo() + " baixado.");
                         }
@@ -431,10 +425,6 @@ class MenuAtendimento extends MenuBase {
         return entrada.selecionar("Exemplares elegíveis de \"" + obra.getTitulo() + "\" (use o tombo)", exemplares,
                 Exemplar::getTombo, Exemplar::toString);
     }
-
-    // =====================================================================
-    // CIRCULAÇÃO
-    // =====================================================================
 
     private void menuCirculacao() {
         while (true) {
@@ -521,7 +511,6 @@ class MenuAtendimento extends MenuBase {
                 + Formatador.data(emprestimo.getDataPrevistaDevolucao()) + ".");
     }
 
-    /** Lista os empréstimos ativos, opcionalmente filtrados pelo nome do leitor. */
     private Emprestimo selecionarEmprestimoAtivo(Predicate<Emprestimo> elegivel) throws BibliotecaException {
         String termo = entrada.lerFiltro("Nome do leitor contém");
         List<Emprestimo> lista = servicos.circulacao().emprestimosAtivos().stream()
@@ -540,10 +529,12 @@ class MenuAtendimento extends MenuBase {
     }
 
     private void retiradaDeReserva() throws BibliotecaException {
-        Reserva r = entrada.selecionar("Reservas aguardando retirada", servicos.circulacao().reservasAguardandoRetirada(),
+        Reserva r = entrada.selecionar("Reservas aguardando retirada",
+                servicos.circulacao().reservasAguardandoRetirada(),
                 x -> String.valueOf(x.getId()), x -> Formatador.reserva(x, 0, true));
         if (r != null) {
-            Emprestimo emprestimo = servicos.circulacao().realizarEmprestimo(r.getLeitor().getId(), r.getObra().getId());
+            Emprestimo emprestimo = servicos.circulacao().realizarEmprestimo(r.getLeitor().getId(),
+                    r.getObra().getId());
             sucesso("Reserva atendida. Empréstimo #" + emprestimo.getId() + " do exemplar "
                     + emprestimo.getExemplar().getTombo() + ", devolver até "
                     + Formatador.data(emprestimo.getDataPrevistaDevolucao()) + ".");
@@ -558,10 +549,6 @@ class MenuAtendimento extends MenuBase {
             System.out.println("  " + Formatador.reserva(r, servicos.circulacao().posicaoNaFila(r), true));
         }
     }
-
-    // =====================================================================
-    // PENDÊNCIAS
-    // =====================================================================
 
     private void menuPendencias() {
         while (true) {
@@ -608,10 +595,6 @@ class MenuAtendimento extends MenuBase {
             sucesso("Multa abonada.");
         }
     }
-
-    // =====================================================================
-    // SALAS
-    // =====================================================================
 
     private void menuSalas() {
         while (true) {
@@ -718,10 +701,6 @@ class MenuAtendimento extends MenuBase {
         sucesso("Sala cadastrada: " + Formatador.sala(sala));
     }
 
-    // =====================================================================
-    // SOLICITAÇÕES DE COMPRA
-    // =====================================================================
-
     private void menuSolicitacoes() {
         while (true) {
             titulo("SOLICITAÇÕES DE COMPRA");
@@ -792,10 +771,6 @@ class MenuAtendimento extends MenuBase {
         return entrada.selecionar("Solicitações " + status, lista, s -> String.valueOf(s.getId()),
                 Formatador::solicitacao);
     }
-
-    // =====================================================================
-    // RELATÓRIOS
-    // =====================================================================
 
     private void menuRelatorios() {
         while (true) {
