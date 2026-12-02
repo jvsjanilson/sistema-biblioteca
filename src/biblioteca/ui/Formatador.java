@@ -49,7 +49,7 @@ final class Formatador {
     static String usuario(Usuario usuario) {
         String perfis = usuario.getPerfis().stream().map(Perfil::getDescricao).collect(Collectors.joining(" + "));
         return "[" + usuario.getId() + "] " + usuario.getNome() + " (" + usuario.getLogin() + ") | "
-                + usuario.getVinculo() + " | " + perfis + (usuario.isAtivo() ? "" : " | DESATIVADO");
+                + usuario.descreverVinculos() + " | " + perfis + (usuario.isAtivo() ? "" : " | DESATIVADO");
     }
 
     static String emprestimo(Emprestimo e, LocalDate hoje, boolean mostrarLeitor) {
