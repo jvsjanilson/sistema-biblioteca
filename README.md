@@ -84,10 +84,10 @@ O diagrama de classes está em `docs/diagrama-classes.md`.
 - **Mitigação:** na devolução, o exemplar passa para "aguardando retirada" e fica separado para a primeira pessoa da fila. O exemplar só muda de situação pelas transições permitidas, e um exemplar separado só pode ser emprestado a quem reservou.
 - **Classes:** `Exemplar`, `SituacaoExemplar`, `Reserva`, `CirculacaoServico`.
 
-### 5. Queda de energia durante a gravação
+### 5. Dois balcões emprestando o último exemplar ao mesmo tempo
 
-- **Situação:** a energia cai enquanto o sistema grava o arquivo de dados depois de uma devolução.
-- **Problema:** o arquivo fica gravado pela metade e não pode ser lido na próxima execução.
-- **Impacto:** perda de todo o acervo, dos empréstimos e das multas.
-- **Mitigação:** o sistema grava primeiro num arquivo temporário e só depois troca o arquivo antigo pelo novo. Assim, o arquivo anterior continua inteiro até o novo estar completo. Se mesmo assim o arquivo não puder ser lido, ele é guardado com outro nome em vez de ser apagado.
-- **Classes:** `ArquivoDados`, `BaseDados`.
+- **Situação:** na primeira semana do semestre, dois atendentes, em balcões diferentes, registram ao mesmo tempo o empréstimo do último exemplar de "Cálculo, Volume 1" para duas pessoas.
+- **Problema:** o empréstimo primeiro verifica se o exemplar está disponível e só depois grava. Entre a verificação e a gravação de um balcão, o outro balcão também verifica e encontra o exemplar ainda disponível.
+- **Impacto:** o mesmo exemplar fica emprestado para duas pessoas. Uma delas sai sem o livro e ainda pode receber multa por um livro que nunca levou.
+- **Mitigação:** guardar um número de versão no registro do exemplar (lock otimista). A gravação só é aceita se a versão ainda for a mesma da verificação; a segunda é recusada com `ExemplarIndisponivelException`, e o leitor é orientado a entrar na fila. O mesmo vale para duas pessoas agendando a mesma sala no mesmo horário, com `HorarioIndisponivelException`. Hoje o sistema é usado em um terminal por vez, então essa é a mitigação prevista para quando houver vários balcões.
+- **Classes:** `Exemplar`, `Emprestimo`, `CirculacaoServico`, `AgendamentoSala`, `SalaServico`.
