@@ -16,12 +16,10 @@ import biblioteca.modelo.penalidade.Penalidade;
 import biblioteca.modelo.sala.AgendamentoSala;
 import biblioteca.modelo.sala.Sala;
 import biblioteca.modelo.sala.StatusAgendamento;
-import biblioteca.modelo.usuario.NivelEnsino;
 import biblioteca.modelo.usuario.Perfil;
+import biblioteca.modelo.usuario.TipoVinculo;
 import biblioteca.modelo.usuario.Usuario;
-import biblioteca.modelo.usuario.VinculoAluno;
-import biblioteca.modelo.usuario.VinculoDocente;
-import biblioteca.modelo.usuario.VinculoServidor;
+import biblioteca.modelo.usuario.Vinculo;
 import biblioteca.servico.RelatorioServico.IndicadorDemanda;
 import biblioteca.servico.Servicos;
 import biblioteca.util.Texto;
@@ -97,6 +95,10 @@ class MenuAtendimento extends MenuBase {
         });
     }
 
+    // =====================================================================
+    // USUÁRIOS
+    // =====================================================================
+
     private void menuUsuarios() {
         while (true) {
             titulo("USUÁRIOS");
@@ -106,6 +108,8 @@ class MenuAtendimento extends MenuBase {
             System.out.println("4 - Conceder perfil de atendimento");
             System.out.println("5 - Revogar perfil de atendimento");
             System.out.println("6 - Desativar usuário");
+            System.out.println("7 - Adicionar vínculo");
+            System.out.println("8 - Encerrar vínculo");
             System.out.println("0 - Voltar");
             switch (entrada.lerOpcao()) {
                 case 1:
@@ -138,6 +142,12 @@ class MenuAtendimento extends MenuBase {
                         }
                     });
                     break;
+                case 7:
+                    executar(this::adicionarVinculo);
+                    break;
+                case 8:
+                    executar(this::encerrarVinculo);
+                    break;
                 case 0:
                     return;
                 default:
@@ -149,51 +159,94 @@ class MenuAtendimento extends MenuBase {
     private void menuNovoCadastro() {
         while (true) {
             titulo("NOVO CADASTRO");
-            System.out.println("1 - Aluno");
-            System.out.println("2 - Docente");
-            System.out.println("3 - Servidor técnico");
+            TipoVinculo[] tipos = TipoVinculo.values();
+            for (int i = 0; i < tipos.length; i++) {
+                System.out.println((i + 1) + " - " + tipos[i].getDescricao());
+            }
             System.out.println("0 - Voltar");
             int opcao = entrada.lerOpcao();
             if (opcao == 0) {
                 return;
             }
-            if (opcao < 1 || opcao > 3) {
+            if (opcao < 1 || opcao > tipos.length) {
                 opcaoInvalida();
                 continue;
             }
-            executar(() -> cadastrar(opcao));
+            executar(() -> cadastrar(tipos[opcao - 1]));
         }
     }
 
-    private void cadastrar(int tipo) throws BibliotecaException {
+    /** Um único formulário para todos os tipos: só aparecem os campos que o tipo usa. */
+    private void cadastrar(TipoVinculo tipo) throws BibliotecaException {
         System.out.println("Campos com * são obrigatórios.");
         String nome = entrada.lerObrigatorio("Nome completo");
         String login = entrada.lerObrigatorio("Login");
         String senha = entrada.lerObrigatorio("Senha inicial (mínimo 6 caracteres)");
-        Usuario usuario;
-        if (tipo == 1) {
-            String matricula = entrada.lerObrigatorio("Matrícula (11 dígitos)");
-            String curso = entrada.lerObrigatorio("Curso");
-            NivelEnsino nivel = entrada.escolher("Nível", NivelEnsino.values(), NivelEnsino::getDescricao, null, false);
-            AreaConhecimento area = entrada.escolher("Área do curso", AreaConhecimento.values(),
-                    AreaConhecimento::getDescricao, null, false);
-            LocalDate conclusao = entrada.lerDataObrigatoria("Conclusão prevista");
-            boolean bolsista = entrada.lerSimNao("Bolsista da biblioteca?");
-            usuario = servicos.usuarios().cadastrarAluno(nome, login, senha, matricula, curso, nivel, area,
-                    conclusao, bolsista);
-        } else if (tipo == 2) {
-            String siape = entrada.lerObrigatorio("SIAPE (7 dígitos)");
-            String departamento = entrada.lerObrigatorio("Departamento");
-            AreaConhecimento area = entrada.escolher("Área do departamento", AreaConhecimento.values(),
-                    AreaConhecimento::getDescricao, null, false);
-            usuario = servicos.usuarios().cadastrarDocente(nome, login, senha, siape, departamento, area);
-        } else {
-            String siape = entrada.lerObrigatorio("SIAPE (7 dígitos)");
-            String setor = entrada.lerObrigatorio("Setor de lotação");
-            boolean lotado = entrada.lerSimNao("Lotado na biblioteca?");
-            usuario = servicos.usuarios().cadastrarServidor(nome, login, senha, siape, setor, lotado);
-        }
+        DadosVinculo v = lerNovoVinculo(tipo);
+        Usuario usuario = servicos.usuarios().cadastrar(nome, login, senha, tipo, v.identificador, v.unidade,
+                v.area, v.fimVigencia, v.atuaNaBiblioteca);
         sucesso("Cadastro realizado: " + Formatador.usuario(usuario));
+    }
+
+    /** Campos de um vínculo, lidos conforme o tipo. */
+    private static final class DadosVinculo {
+        private String identificador;
+        private String unidade;
+        private AreaConhecimento area;
+        private LocalDate fimVigencia;
+        private boolean atuaNaBiblioteca;
+    }
+
+    private DadosVinculo lerNovoVinculo(TipoVinculo tipo) {
+        DadosVinculo v = new DadosVinculo();
+        v.identificador = entrada.lerObrigatorio(tipo.getRotuloIdentificador()
+                + " (" + tipo.getDigitosIdentificador() + " dígitos)");
+        v.unidade = entrada.lerObrigatorio(tipo.getRotuloUnidade());
+        v.area = tipo.temArea()
+                ? entrada.escolher(tipo.getRotuloArea(), AreaConhecimento.values(), AreaConhecimento::getDescricao,
+                        null, false)
+                : null;
+        v.fimVigencia = tipo.exigeFimVigencia()
+                ? entrada.lerDataObrigatoria(tipo.getRotuloFimVigencia())
+                : entrada.lerDataOuNenhuma(tipo.getRotuloFimVigencia(), null);
+        v.atuaNaBiblioteca = tipo.podeAtuarNaBiblioteca() && entrada.lerSimNao(tipo.getRotuloAtuacao() + "?");
+        return v;
+    }
+
+    private void adicionarVinculo() throws BibliotecaException {
+        Usuario u = selecionarUsuario("ADICIONAR VÍNCULO");
+        if (u == null) {
+            return;
+        }
+        System.out.println("Vínculos atuais: " + u.descreverVinculos());
+        TipoVinculo tipo = entrada.escolher("Tipo do novo vínculo", TipoVinculo.values(), TipoVinculo::getDescricao,
+                null, false);
+        DadosVinculo v = lerNovoVinculo(tipo);
+        servicos.usuarios().adicionarVinculo(u.getId(), tipo, v.identificador, v.unidade, v.area, v.fimVigencia,
+                v.atuaNaBiblioteca);
+        sucesso("Vínculo adicionado. " + u.getNome() + ": " + u.descreverVinculos());
+    }
+
+    private void encerrarVinculo() throws BibliotecaException {
+        Usuario u = selecionarUsuario("ENCERRAR VÍNCULO");
+        if (u == null) {
+            return;
+        }
+        Vinculo vinculo = escolherVinculoAtivo(u);
+        if (vinculo != null && entrada.lerSimNao("Encerrar o vínculo " + vinculo + "?")) {
+            servicos.usuarios().encerrarVinculo(u.getId(), vinculo.getIdentificador());
+            sucesso("Vínculo encerrado. " + u.getNome() + ": " + u.descreverVinculos());
+        }
+    }
+
+    /** Com um só vínculo ativo, usa ele direto; com mais de um, pede para escolher. */
+    private Vinculo escolherVinculoAtivo(Usuario u) {
+        List<Vinculo> ativos = u.getVinculos().stream().filter(Vinculo::isAtivo).collect(Collectors.toList());
+        if (ativos.size() == 1) {
+            return ativos.get(0);
+        }
+        return entrada.selecionar("Vínculos de " + u.getNome(), ativos,
+                v -> String.valueOf(ativos.indexOf(v) + 1), v -> v + " | " + v.getDetalhes());
     }
 
     private void consultarUsuario() throws BibliotecaException {
@@ -203,11 +256,13 @@ class MenuAtendimento extends MenuBase {
         }
         System.out.println();
         System.out.println(u.getNome().toUpperCase() + " (login: " + u.getLogin() + ")");
-        System.out.println("  Vínculo: " + u.getVinculo() + " | " + u.getVinculo().getDetalhes());
-        System.out.println("  Vigente: " + (u.getVinculo().estaVigente(hoje()) ? "sim" : "não")
-                + " | limite de " + u.getVinculo().getLimiteEmprestimos() + " empréstimos simultâneos");
-        System.out.println(
-                "  Perfis: " + u.getPerfis().stream().map(Perfil::getDescricao).collect(Collectors.joining(", ")));
+        for (Vinculo v : u.getVinculos()) {
+            String situacao = !v.isAtivo() ? "encerrado" : v.estaVigente(hoje()) ? "vigente" : "fora de vigência";
+            System.out.println("  Vínculo: " + v + " | " + v.getDetalhes());
+            System.out.println("           " + situacao + " | limite de " + v.getLimiteEmprestimos()
+                    + " empréstimos, prazo de " + v.getPrazoEmprestimoDias() + " dias");
+        }
+        System.out.println("  Perfis: " + u.getPerfis().stream().map(Perfil::getDescricao).collect(Collectors.joining(", ")));
         System.out.println("  Situação da conta: " + (u.isAtivo() ? "ativa" : "desativada"));
     }
 
@@ -221,26 +276,24 @@ class MenuAtendimento extends MenuBase {
         String senha = entrada.lerLinha("Nova senha (Enter para manter): ");
         servicos.usuarios().atualizarDados(u.getId(), nome, senha);
 
-        if (u.getVinculo() instanceof VinculoAluno) {
-            VinculoAluno aluno = (VinculoAluno) u.getVinculo();
-            String curso = entrada.lerOpcional("Curso", aluno.getCurso());
-            AreaConhecimento area = entrada.escolher("Área do curso", AreaConhecimento.values(),
-                    AreaConhecimento::getDescricao, aluno.getArea(), false);
-            LocalDate conclusao = entrada.lerDataOpcional("Conclusão prevista", aluno.getDataPrevistaConclusao());
-            boolean bolsista = entrada.lerSimNaoOpcional("Bolsista da biblioteca?", aluno.isBolsistaBiblioteca());
-            servicos.usuarios().atualizarAluno(u.getId(), curso, area, conclusao, bolsista);
-        } else if (u.getVinculo() instanceof VinculoDocente) {
-            VinculoDocente docente = (VinculoDocente) u.getVinculo();
-            String departamento = entrada.lerOpcional("Departamento", docente.getDepartamento());
-            AreaConhecimento area = entrada.escolher("Área do departamento", AreaConhecimento.values(),
-                    AreaConhecimento::getDescricao, docente.getArea(), false);
-            servicos.usuarios().atualizarDocente(u.getId(), departamento, area);
-        } else if (u.getVinculo() instanceof VinculoServidor) {
-            VinculoServidor servidor = (VinculoServidor) u.getVinculo();
-            String setor = entrada.lerOpcional("Setor", servidor.getSetor());
-            boolean lotado = entrada.lerSimNaoOpcional("Lotado na biblioteca?", servidor.isLotadoNaBiblioteca());
-            servicos.usuarios().atualizarServidor(u.getId(), setor, lotado);
+        Vinculo vinculo = escolherVinculoAtivo(u);
+        if (vinculo == null) {
+            sucesso("Dados pessoais atualizados.");
+            return;
         }
+        TipoVinculo tipo = vinculo.getTipo();
+        String unidade = entrada.lerOpcional(tipo.getRotuloUnidade(), vinculo.getUnidade());
+        AreaConhecimento area = tipo.temArea()
+                ? entrada.escolher(tipo.getRotuloArea(), AreaConhecimento.values(), AreaConhecimento::getDescricao,
+                        vinculo.getArea(), false)
+                : null;
+        LocalDate fimVigencia = tipo.exigeFimVigencia()
+                ? entrada.lerDataOpcional(tipo.getRotuloFimVigencia(), vinculo.getFimVigencia())
+                : entrada.lerDataOuNenhuma(tipo.getRotuloFimVigencia(), vinculo.getFimVigencia());
+        boolean atuaNaBiblioteca = tipo.podeAtuarNaBiblioteca()
+                && entrada.lerSimNaoOpcional(tipo.getRotuloAtuacao() + "?", vinculo.isAtuaNaBiblioteca());
+        servicos.usuarios().atualizarVinculo(u.getId(), vinculo.getIdentificador(), unidade, area, fimVigencia,
+                atuaNaBiblioteca);
         sucesso("Cadastro atualizado.");
     }
 
@@ -254,6 +307,10 @@ class MenuAtendimento extends MenuBase {
             sucesso("Perfil de atendimento revogado de " + u.getNome() + ".");
         }
     }
+
+    // =====================================================================
+    // ACERVO
+    // =====================================================================
 
     private void menuAcervo() {
         while (true) {
@@ -401,8 +458,7 @@ class MenuAtendimento extends MenuBase {
                         Exemplar e = selecionarExemplar(x -> x.getSituacao() == SituacaoExemplar.DISPONIVEL
                                 || x.getSituacao() == SituacaoExemplar.EM_MANUTENCAO
                                 || x.getSituacao() == SituacaoExemplar.EXTRAVIADO);
-                        if (e != null && entrada
-                                .lerSimNao("A baixa é definitiva. Confirmar baixa de " + e.getTombo() + "?")) {
+                        if (e != null && entrada.lerSimNao("A baixa é definitiva. Confirmar baixa de " + e.getTombo() + "?")) {
                             servicos.acervo().baixarExemplar(e.getTombo());
                             sucesso("Exemplar " + e.getTombo() + " baixado.");
                         }
@@ -425,6 +481,10 @@ class MenuAtendimento extends MenuBase {
         return entrada.selecionar("Exemplares elegíveis de \"" + obra.getTitulo() + "\" (use o tombo)", exemplares,
                 Exemplar::getTombo, Exemplar::toString);
     }
+
+    // =====================================================================
+    // CIRCULAÇÃO
+    // =====================================================================
 
     private void menuCirculacao() {
         while (true) {
@@ -511,6 +571,7 @@ class MenuAtendimento extends MenuBase {
                 + Formatador.data(emprestimo.getDataPrevistaDevolucao()) + ".");
     }
 
+    /** Lista os empréstimos ativos, opcionalmente filtrados pelo nome do leitor. */
     private Emprestimo selecionarEmprestimoAtivo(Predicate<Emprestimo> elegivel) throws BibliotecaException {
         String termo = entrada.lerFiltro("Nome do leitor contém");
         List<Emprestimo> lista = servicos.circulacao().emprestimosAtivos().stream()
@@ -529,12 +590,10 @@ class MenuAtendimento extends MenuBase {
     }
 
     private void retiradaDeReserva() throws BibliotecaException {
-        Reserva r = entrada.selecionar("Reservas aguardando retirada",
-                servicos.circulacao().reservasAguardandoRetirada(),
+        Reserva r = entrada.selecionar("Reservas aguardando retirada", servicos.circulacao().reservasAguardandoRetirada(),
                 x -> String.valueOf(x.getId()), x -> Formatador.reserva(x, 0, true));
         if (r != null) {
-            Emprestimo emprestimo = servicos.circulacao().realizarEmprestimo(r.getLeitor().getId(),
-                    r.getObra().getId());
+            Emprestimo emprestimo = servicos.circulacao().realizarEmprestimo(r.getLeitor().getId(), r.getObra().getId());
             sucesso("Reserva atendida. Empréstimo #" + emprestimo.getId() + " do exemplar "
                     + emprestimo.getExemplar().getTombo() + ", devolver até "
                     + Formatador.data(emprestimo.getDataPrevistaDevolucao()) + ".");
@@ -549,6 +608,10 @@ class MenuAtendimento extends MenuBase {
             System.out.println("  " + Formatador.reserva(r, servicos.circulacao().posicaoNaFila(r), true));
         }
     }
+
+    // =====================================================================
+    // PENDÊNCIAS
+    // =====================================================================
 
     private void menuPendencias() {
         while (true) {
@@ -595,6 +658,10 @@ class MenuAtendimento extends MenuBase {
             sucesso("Multa abonada.");
         }
     }
+
+    // =====================================================================
+    // SALAS
+    // =====================================================================
 
     private void menuSalas() {
         while (true) {
@@ -701,6 +768,10 @@ class MenuAtendimento extends MenuBase {
         sucesso("Sala cadastrada: " + Formatador.sala(sala));
     }
 
+    // =====================================================================
+    // SOLICITAÇÕES DE COMPRA
+    // =====================================================================
+
     private void menuSolicitacoes() {
         while (true) {
             titulo("SOLICITAÇÕES DE COMPRA");
@@ -771,6 +842,10 @@ class MenuAtendimento extends MenuBase {
         return entrada.selecionar("Solicitações " + status, lista, s -> String.valueOf(s.getId()),
                 Formatador::solicitacao);
     }
+
+    // =====================================================================
+    // RELATÓRIOS
+    // =====================================================================
 
     private void menuRelatorios() {
         while (true) {
