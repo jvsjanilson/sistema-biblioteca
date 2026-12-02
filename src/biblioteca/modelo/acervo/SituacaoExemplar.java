@@ -32,7 +32,6 @@ public enum SituacaoExemplar {
         }
     }
 
-    /** Exemplares extraviados ou baixados não fazem mais parte do acervo circulante. */
     public boolean emCirculacao() {
         return this != EXTRAVIADO && this != BAIXADO;
     }

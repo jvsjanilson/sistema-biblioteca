@@ -38,10 +38,6 @@ public class Emprestimo implements Identificavel, Serializable {
         this.status = StatusEmprestimo.ATIVO;
     }
 
-    /**
-     * Renova o empréstimo. Não renova atrasado, além do limite do material,
-     * nem quando a renovação não estenderia o prazo (evita gastar renovações à toa).
-     */
     public void renovar(LocalDate novaDataPrevista, LocalDate hoje) throws RegraNegocioException {
         if (status != StatusEmprestimo.ATIVO) {
             throw new TransicaoInvalidaException("o empréstimo " + id, status, "renovado");
@@ -64,7 +60,6 @@ public class Emprestimo implements Identificavel, Serializable {
         renovacoes++;
     }
 
-    /** Encerra o empréstimo e devolve quantos dias de atraso houve (0 se no prazo). */
     public long registrarDevolucao(LocalDate data) throws RegraNegocioException {
         validarDataEncerramento(data);
         mudarPara(StatusEmprestimo.DEVOLVIDO);
@@ -103,7 +98,6 @@ public class Emprestimo implements Identificavel, Serializable {
         return Math.max(0, ChronoUnit.DAYS.between(dataPrevistaDevolucao, referencia));
     }
 
-    /** Multa que seria lançada se o exemplar fosse devolvido hoje (somente informativo). */
     public BigDecimal calcularMultaEstimada(LocalDate hoje) {
         return getObra().calcularMulta(isAtivo() ? diasAtraso(hoje) : 0);
     }

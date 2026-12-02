@@ -28,7 +28,7 @@ public abstract class Obra implements Identificavel, Serializable {
     private boolean ativa;
 
     protected Obra(int id, String titulo, String autor, int ano, AreaConhecimento area,
-                   BigDecimal valorReposicao) throws ValidacaoException {
+            BigDecimal valorReposicao) throws ValidacaoException {
         this.id = id;
         this.exemplares = new ArrayList<>();
         this.ativa = true;
@@ -36,7 +36,7 @@ public abstract class Obra implements Identificavel, Serializable {
     }
 
     public final void atualizarDados(String titulo, String autor, int ano, AreaConhecimento area,
-                                     BigDecimal valorReposicao) throws ValidacaoException {
+            BigDecimal valorReposicao) throws ValidacaoException {
         int anoAtual = LocalDate.now().getYear();
         if (ano < 1450 || ano > anoAtual) {
             throw new ValidacaoException("Ano de publicação deve estar entre 1450 e " + anoAtual + ".");
@@ -61,10 +61,6 @@ public abstract class Obra implements Identificavel, Serializable {
         return exemplar;
     }
 
-    /**
-     * Retira a obra do catálogo. Exemplares disponíveis ou em manutenção são baixados;
-     * se algum estiver com leitor ou separado para reserva, a desativação é recusada.
-     */
     public void desativar() throws RegraNegocioException {
         if (!ativa) {
             throw new RegraNegocioException("A obra já está desativada.");
@@ -85,7 +81,6 @@ public abstract class Obra implements Identificavel, Serializable {
         ativa = false;
     }
 
-    /** Multa por atraso: valor diário do tipo de material, limitada ao valor de reposição. */
     public BigDecimal calcularMulta(long diasAtraso) {
         if (diasAtraso <= 0) {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_EVEN);
@@ -110,31 +105,21 @@ public abstract class Obra implements Identificavel, Serializable {
         return exemplares.stream().filter(e -> e.getSituacao().emCirculacao()).count();
     }
 
-    // ---------- comportamento que varia conforme o tipo de material ----------
-
     public abstract String getTipo();
 
-    /** Valor cobrado por dia de atraso. */
     public abstract BigDecimal getMultaDiaria();
 
-    /** Quantas vezes um empréstimo desse material pode ser renovado. */
     public abstract int getLimiteRenovacoes();
 
-    /** Teto de dias de empréstimo imposto pelo material, independentemente do vínculo do leitor. */
     public abstract int getPrazoMaximoDias();
 
-    /** Se o material pode sair da biblioteca na data informada. */
     public abstract boolean podeCircular(LocalDate hoje);
 
-    /** Explica por que o material é apenas de consulta local. */
     public abstract String getRestricaoCirculacao();
 
-    /** Material voltado à pesquisa (restrito para alunos de graduação). */
     public abstract boolean isMaterialDePesquisa();
 
     public abstract String getDetalhes();
-
-    // ---------- getters ----------
 
     @Override
     public int getId() {

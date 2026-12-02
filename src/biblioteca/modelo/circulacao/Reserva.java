@@ -31,7 +31,6 @@ public class Reserva implements Identificavel, Serializable {
         this.status = StatusReserva.NA_FILA;
     }
 
-    /** Vincula o exemplar separado e inicia o prazo de retirada. */
     public void disponibilizar(Exemplar exemplar, LocalDate hoje) throws TransicaoInvalidaException {
         mudarPara(StatusReserva.AGUARDANDO_RETIRADA);
         this.exemplarSeparado = exemplar;
@@ -42,7 +41,6 @@ public class Reserva implements Identificavel, Serializable {
         mudarPara(StatusReserva.ATENDIDA);
     }
 
-    /** Só expira depois do prazo; devolve o exemplar que estava separado. */
     public Exemplar expirar(LocalDate hoje) throws RegraNegocioException {
         if (!prazoVencido(hoje)) {
             throw new RegraNegocioException("A reserva " + id + " ainda está dentro do prazo de retirada.");
@@ -51,7 +49,6 @@ public class Reserva implements Identificavel, Serializable {
         return exemplarSeparado;
     }
 
-    /** Cancela; se havia exemplar separado, ele é devolvido para ser repassado. */
     public Exemplar cancelar() throws TransicaoInvalidaException {
         boolean tinhaExemplar = status == StatusReserva.AGUARDANDO_RETIRADA;
         mudarPara(StatusReserva.CANCELADA);

@@ -24,7 +24,6 @@ public enum StatusAgendamento {
         }
     }
 
-    /** Estados em que o horário continua ocupado. */
     public boolean ocupaHorario() {
         return this == AGENDADO || this == EM_USO;
     }

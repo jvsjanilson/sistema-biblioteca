@@ -22,7 +22,6 @@ public class Exemplar implements Serializable {
         mudarPara(SituacaoExemplar.EMPRESTADO);
     }
 
-    /** Volta para a estante (após devolução, fim de manutenção ou reserva não retirada). */
     public void disponibilizar() throws TransicaoInvalidaException {
         mudarPara(SituacaoExemplar.DISPONIVEL);
     }
