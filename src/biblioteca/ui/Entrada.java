@@ -19,7 +19,6 @@ public class Entrada {
 
     private final Scanner scanner = new Scanner(System.in);
 
-    /** Lançada quando a entrada padrão termina (ex.: Ctrl+Z / fim de arquivo). */
     public static class EntradaEncerradaException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
@@ -60,7 +59,6 @@ public class Entrada {
         return valor.isEmpty() ? atual : valor;
     }
 
-    /** Filtro de busca: Enter ignora o filtro. */
     public String lerFiltro(String rotulo) {
         return lerLinha(rotulo + " (Enter para ignorar): ");
     }
@@ -156,6 +154,23 @@ public class Entrada {
         }
     }
 
+    public LocalDate lerDataOuNenhuma(String rotulo, LocalDate atual) {
+        String valorAtual = atual == null ? "sem data" : atual.format(DATA);
+        while (true) {
+            String texto = lerLinha(rotulo + " (dd/mm/aaaa, - para nenhuma) [" + valorAtual + "]: ");
+            if (texto.isEmpty()) {
+                return atual;
+            }
+            if (texto.equals("-")) {
+                return null;
+            }
+            LocalDate data = converterData(texto);
+            if (data != null) {
+                return data;
+            }
+        }
+    }
+
     private LocalDate converterData(String texto) {
         try {
             return LocalDate.parse(texto, DATA);
@@ -221,7 +236,7 @@ public class Entrada {
                     return opcoes[indice - 1];
                 }
             } catch (NumberFormatException e) {
-                // segue para a mensagem abaixo
+
             }
             System.out.println("  Opção inválida.");
         }
