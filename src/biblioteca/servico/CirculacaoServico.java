@@ -14,6 +14,7 @@ import biblioteca.modelo.circulacao.Reserva;
 import biblioteca.modelo.circulacao.StatusReserva;
 import biblioteca.modelo.penalidade.Multa;
 import biblioteca.modelo.usuario.Usuario;
+import biblioteca.modelo.usuario.Vinculo;
 import biblioteca.persistencia.ArquivoDados;
 import biblioteca.persistencia.BaseDados;
 
@@ -23,7 +24,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
 
 public class CirculacaoServico extends ServicoBase {
 
@@ -61,7 +61,7 @@ public class CirculacaoServico extends ServicoBase {
         if (ativos.stream().anyMatch(e -> e.getObra().equals(obra))) {
             throw new DuplicidadeException(leitor.getNome() + " já está com um exemplar desta obra.");
         }
-        leitor.getVinculo().validarEmprestimo(obra, ativos.size(), hoje);
+        Vinculo vinculoUsado = leitor.escolherVinculoParaEmprestimo(obra, ativos.size(), hoje);
 
         Optional<Reserva> reservaDoLeitor = reservaPendente(leitor, obra);
         Exemplar exemplar;
@@ -82,13 +82,12 @@ public class CirculacaoServico extends ServicoBase {
             }
         }
         Emprestimo emprestimo = new Emprestimo(dados.emprestimos().gerarId(), leitor, exemplar, atendente, hoje,
-                leitor.getVinculo().calcularDataDevolucao(obra, hoje));
+                vinculoUsado.calcularDataDevolucao(obra, hoje));
         dados.emprestimos().adicionar(emprestimo);
         salvarAposAlteracao();
         return emprestimo;
     }
 
-    
     public String registrarDevolucao(int idEmprestimo) throws BibliotecaException {
         exigirAtendimento();
         Emprestimo emprestimo = dados.emprestimos().buscar(idEmprestimo);
@@ -124,12 +123,11 @@ public class CirculacaoServico extends ServicoBase {
                     + "a renovação não é permitida.");
         }
         LocalDate hoje = hoje();
-        emprestimo.renovar(leitor.getVinculo().calcularDataDevolucao(emprestimo.getObra(), hoje), hoje);
+        emprestimo.renovar(leitor.calcularDataDevolucao(emprestimo.getObra(), hoje), hoje);
         salvarAposAlteracao();
         return emprestimo;
     }
 
-    
     public Reserva reservar(int idObra) throws BibliotecaException {
         Usuario leitor = exigirLeitor();
         Obra obra = dados.obras().buscar(idObra);
@@ -157,7 +155,8 @@ public class CirculacaoServico extends ServicoBase {
         }
         long pendentes = dados.reservas().stream().filter(r -> r.getLeitor().equals(leitor) && r.isPendente()).count();
         if (pendentes >= LIMITE_RESERVAS_PENDENTES) {
-            throw new LimiteExcedidoException("Limite de " + LIMITE_RESERVAS_PENDENTES + " reservas pendentes atingido.");
+            throw new LimiteExcedidoException(
+                    "Limite de " + LIMITE_RESERVAS_PENDENTES + " reservas pendentes atingido.");
         }
         Reserva reserva = new Reserva(dados.reservas().gerarId(), leitor, obra, hoje);
         dados.reservas().adicionar(reserva);
@@ -219,7 +218,8 @@ public class CirculacaoServico extends ServicoBase {
         dados.penalidades().adicionar(multa);
         salvarAposAlteracao();
         String aviso = obra.contarEmCirculacao() == 0 && !filaDe(obra).isEmpty()
-                ? " Atenção: a obra ficou sem exemplares em circulação e há leitores na fila." : "";
+                ? " Atenção: a obra ficou sem exemplares em circulação e há leitores na fila."
+                : "";
         return "Extravio registrado. Multa de reposição #" + multa.getId() + " no valor de "
                 + multa.getResumo() + "." + aviso;
     }

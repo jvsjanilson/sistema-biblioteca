@@ -30,8 +30,9 @@ public class AutenticacaoServico extends ServicoBase {
         if (!usuario.possuiPerfil(perfil)) {
             throw new AcessoNegadoException(usuario.getNome() + " não possui o perfil " + perfil.getDescricao() + ".");
         }
-        if (perfil == Perfil.BIBLIOTECARIO && !usuario.getVinculo().estaVigente(hoje())) {
-            throw new AcessoNegadoException("O perfil de atendimento exige vínculo vigente com a universidade.");
+        if (perfil == Perfil.BIBLIOTECARIO && !usuario.podeAtuarNoAtendimento(hoje())) {
+            throw new AcessoNegadoException(
+                    "O perfil de atendimento exige um vínculo vigente de bolsista da biblioteca ou de servidor lotado nela.");
         }
         sessao.iniciar(usuario, perfil);
     }

@@ -2,17 +2,14 @@ package biblioteca.servico;
 
 import biblioteca.excecao.BibliotecaException;
 import biblioteca.excecao.DuplicidadeException;
+import biblioteca.excecao.EntidadeNaoEncontradaException;
 import biblioteca.excecao.RegraNegocioException;
 import biblioteca.modelo.acervo.AreaConhecimento;
 import biblioteca.modelo.penalidade.Multa;
 import biblioteca.modelo.sala.StatusAgendamento;
-import biblioteca.modelo.usuario.NivelEnsino;
-import biblioteca.modelo.usuario.Perfil;
+import biblioteca.modelo.usuario.TipoVinculo;
 import biblioteca.modelo.usuario.Usuario;
 import biblioteca.modelo.usuario.Vinculo;
-import biblioteca.modelo.usuario.VinculoAluno;
-import biblioteca.modelo.usuario.VinculoDocente;
-import biblioteca.modelo.usuario.VinculoServidor;
 import biblioteca.persistencia.ArquivoDados;
 import biblioteca.persistencia.BaseDados;
 import biblioteca.util.Texto;
@@ -29,52 +26,69 @@ public class UsuarioServico extends ServicoBase {
         super(dados, sessao, arquivo);
     }
 
-    public Usuario cadastrarAluno(String nome, String login, String senha, String matricula, String curso,
-                                  NivelEnsino nivel, AreaConhecimento area, LocalDate conclusao, boolean bolsista)
+    public Usuario cadastrar(String nome, String login, String senha, TipoVinculo tipo, String identificador,
+            String unidade, AreaConhecimento area, LocalDate fimVigencia, boolean atuaNaBiblioteca)
             throws BibliotecaException {
         exigirAtendimento();
-        return registrar(nome, login, senha, new VinculoAluno(matricula, curso, nivel, area, conclusao, bolsista));
-    }
-
-    public Usuario cadastrarDocente(String nome, String login, String senha, String siape, String departamento,
-                                    AreaConhecimento area) throws BibliotecaException {
-        exigirAtendimento();
-        return registrar(nome, login, senha, new VinculoDocente(siape, departamento, area));
-    }
-
-    public Usuario cadastrarServidor(String nome, String login, String senha, String siape, String setor,
-                                     boolean lotadoNaBiblioteca) throws BibliotecaException {
-        exigirAtendimento();
-        return registrar(nome, login, senha, new VinculoServidor(siape, setor, lotadoNaBiblioteca));
+        return registrar(nome, login, senha,
+                new Vinculo(tipo, identificador, unidade, area, fimVigencia, atuaNaBiblioteca));
     }
 
     private Usuario registrar(String nome, String login, String senha, Vinculo vinculo) throws BibliotecaException {
         if (dados.usuarios().stream().anyMatch(u -> u.getLogin().equalsIgnoreCase(login.trim()))) {
             throw new DuplicidadeException("O login \"" + login.trim() + "\" já está em uso.");
         }
-        for (Usuario existente : dados.usuarios().listar()) {
-            Vinculo outro = existente.getVinculo();
-            if (outro.getTipoIdentificador().equals(vinculo.getTipoIdentificador())
-                    && outro.getIdentificador().equals(vinculo.getIdentificador())) {
-                throw new DuplicidadeException(vinculo.getTipoIdentificador() + " " + vinculo.getIdentificador()
-                        + " já pertence a " + existente.getNome() + ".");
-            }
-        }
-        if (!vinculo.estaVigente(hoje())) {
-            throw new RegraNegocioException("O vínculo informado já não está vigente; o cadastro não foi feito.");
-        }
+        validarNovoVinculo(vinculo, "o cadastro não foi feito");
         Usuario usuario = new Usuario(dados.usuarios().gerarId(), nome, login, senha, vinculo);
         dados.usuarios().adicionar(usuario);
         salvarAposAlteracao();
         return usuario;
     }
 
-    
+    private void validarNovoVinculo(Vinculo vinculo, String consequencia) throws BibliotecaException {
+        for (Usuario existente : dados.usuarios().listar()) {
+            for (Vinculo outro : existente.getVinculos()) {
+                if (outro.getTipoIdentificador().equals(vinculo.getTipoIdentificador())
+                        && outro.getIdentificador().equals(vinculo.getIdentificador())) {
+                    throw new DuplicidadeException(vinculo.getTipoIdentificador() + " " + vinculo.getIdentificador()
+                            + " já pertence a " + existente.getNome() + ".");
+                }
+            }
+        }
+        if (!vinculo.estaVigente(hoje())) {
+            throw new RegraNegocioException("O vínculo informado já não está vigente; " + consequencia + ".");
+        }
+    }
+
+    public Vinculo adicionarVinculo(int id, TipoVinculo tipo, String identificador, String unidade,
+            AreaConhecimento area, LocalDate fimVigencia, boolean atuaNaBiblioteca)
+            throws BibliotecaException {
+        exigirAtendimento();
+        Usuario usuario = dados.usuarios().buscar(id);
+        Vinculo vinculo = new Vinculo(tipo, identificador, unidade, area, fimVigencia, atuaNaBiblioteca);
+        validarNovoVinculo(vinculo, "o vínculo não foi adicionado");
+        usuario.adicionarVinculo(vinculo);
+        salvarAposAlteracao();
+        return vinculo;
+    }
+
+    public void encerrarVinculo(int id, String identificador) throws BibliotecaException {
+        exigirAtendimento();
+        Usuario usuario = dados.usuarios().buscar(id);
+        usuario.encerrarVinculo(vinculoDe(usuario, identificador));
+        salvarAposAlteracao();
+    }
+
+    private Vinculo vinculoDe(Usuario usuario, String identificador) throws EntidadeNaoEncontradaException {
+        return usuario.buscarVinculo(identificador)
+                .orElseThrow(() -> new EntidadeNaoEncontradaException("Vínculo", identificador));
+    }
+
     public List<Usuario> buscar(String termo) throws BibliotecaException {
         exigirAtendimento();
         return dados.usuarios().stream()
                 .filter(u -> Texto.contem(u.getNome(), termo) || Texto.contem(u.getLogin(), termo)
-                        || Texto.contem(u.getVinculo().getIdentificador(), termo))
+                        || u.getVinculos().stream().anyMatch(v -> Texto.contem(v.getIdentificador(), termo)))
                 .sorted(Comparator.comparing(u -> Texto.normalizar(u.getNome())))
                 .collect(Collectors.toList());
     }
@@ -84,7 +98,6 @@ public class UsuarioServico extends ServicoBase {
         return dados.usuarios().buscar(id);
     }
 
-   
     public void atualizarDados(int id, String nome, String novaSenha) throws BibliotecaException {
         exigirAtendimento();
         Usuario usuario = dados.usuarios().buscar(id);
@@ -95,45 +108,13 @@ public class UsuarioServico extends ServicoBase {
         salvarAposAlteracao();
     }
 
-    public void atualizarAluno(int id, String curso, AreaConhecimento area, LocalDate conclusao, boolean bolsista)
-            throws BibliotecaException {
+    public void atualizarVinculo(int id, String identificador, String unidade, AreaConhecimento area,
+            LocalDate fimVigencia, boolean atuaNaBiblioteca) throws BibliotecaException {
         exigirAtendimento();
         Usuario usuario = dados.usuarios().buscar(id);
-        if (!(usuario.getVinculo() instanceof VinculoAluno)) {
-            throw new RegraNegocioException(usuario.getNome() + " não possui vínculo de aluno.");
-        }
-        VinculoAluno aluno = (VinculoAluno) usuario.getVinculo();
-        if (!bolsista && usuario.possuiPerfil(Perfil.BIBLIOTECARIO)) {
-            throw new RegraNegocioException("Revogue o perfil de atendimento antes de retirar a condição de bolsista.");
-        }
-        aluno.atualizarCurso(curso, area, conclusao);
-        aluno.definirBolsista(bolsista);
+        usuario.atualizarVinculo(vinculoDe(usuario, identificador), unidade, area, fimVigencia, atuaNaBiblioteca);
         salvarAposAlteracao();
     }
-
-    public void atualizarDocente(int id, String departamento, AreaConhecimento area) throws BibliotecaException {
-        exigirAtendimento();
-        Usuario usuario = dados.usuarios().buscar(id);
-        if (!(usuario.getVinculo() instanceof VinculoDocente)) {
-            throw new RegraNegocioException(usuario.getNome() + " não possui vínculo de docente.");
-        }
-        ((VinculoDocente) usuario.getVinculo()).atualizarLotacao(departamento, area);
-        salvarAposAlteracao();
-    }
-
-    public void atualizarServidor(int id, String setor, boolean lotadoNaBiblioteca) throws BibliotecaException {
-        exigirAtendimento();
-        Usuario usuario = dados.usuarios().buscar(id);
-        if (!(usuario.getVinculo() instanceof VinculoServidor)) {
-            throw new RegraNegocioException(usuario.getNome() + " não possui vínculo de servidor técnico.");
-        }
-        if (!lotadoNaBiblioteca && usuario.possuiPerfil(Perfil.BIBLIOTECARIO)) {
-            throw new RegraNegocioException("Revogue o perfil de atendimento antes de mudar a lotação.");
-        }
-        ((VinculoServidor) usuario.getVinculo()).atualizarLotacao(setor, lotadoNaBiblioteca);
-        salvarAposAlteracao();
-    }
-
 
     public void concederAtendimento(int id) throws BibliotecaException {
         exigirAtendimento();
@@ -153,7 +134,6 @@ public class UsuarioServico extends ServicoBase {
         salvarAposAlteracao();
     }
 
-    
     public void desativar(int id) throws BibliotecaException {
         Usuario atendente = exigirAtendimento();
         Usuario usuario = dados.usuarios().buscar(id);
@@ -178,7 +158,8 @@ public class UsuarioServico extends ServicoBase {
                 .filter(r -> r.getLeitor().equals(usuario) && r.isPendente()).count();
         long agendamentos = dados.agendamentos().stream()
                 .filter(a -> a.getResponsavel().equals(usuario) && a.getStatus() == StatusAgendamento.AGENDADO
-                        && a.getInicioPrevisto().isAfter(agora())).count();
+                        && a.getInicioPrevisto().isAfter(agora()))
+                .count();
         if (emprestimos > 0) {
             pendencias.add(emprestimos + " empréstimo(s) ativo(s)");
         }

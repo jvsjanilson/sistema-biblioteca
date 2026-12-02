@@ -25,11 +25,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-
 
 public class RelatorioServico extends ServicoBase {
 
@@ -71,7 +69,6 @@ public class RelatorioServico extends ServicoBase {
             return leitoresNaFila;
         }
 
-        /** Regra de sugestão: a fila é pelo menos do tamanho do acervo circulante da obra. */
         public boolean sugereCompra() {
             return leitoresNaFila > 0 && leitoresNaFila >= obra.contarEmCirculacao();
         }
@@ -118,16 +115,16 @@ public class RelatorioServico extends ServicoBase {
         Set<Obra> jaLidas = historico.stream().map(Emprestimo::getObra).collect(Collectors.toSet());
         Map<AreaConhecimento, Long> leiturasPorArea = historico.stream()
                 .collect(Collectors.groupingBy(e -> e.getObra().getArea(), Collectors.counting()));
-        Optional<AreaConhecimento> areaDoVinculo = leitor.getVinculo().getAreaInteresse();
+        Set<AreaConhecimento> areasDosVinculos = leitor.getAreasDeInteresse(hoje);
 
         List<Obra> candidatas = dados.obras().stream()
                 .filter(o -> o.isAtiva() && o.podeCircular(hoje) && o.contarEmCirculacao() > 0)
-                .filter(o -> leitor.getVinculo().permiteLevar(o))
+                .filter(o -> leitor.permiteLevar(o, hoje))
                 .filter(o -> !jaLidas.contains(o))
                 .collect(Collectors.toList());
 
         Function<Obra, Long> pontuacao = o -> leiturasPorArea.getOrDefault(o.getArea(), 0L) * 2
-                + (areaDoVinculo.isPresent() && areaDoVinculo.get() == o.getArea() ? 3 : 0);
+                + (areasDosVinculos.contains(o.getArea()) ? 3 : 0);
 
         List<Recomendacao> sugestoes = candidatas.stream()
                 .filter(o -> pontuacao.apply(o) > 0)
@@ -135,7 +132,7 @@ public class RelatorioServico extends ServicoBase {
                         .thenComparing(Obra::contarDisponiveis, Comparator.reverseOrder())
                         .thenComparing(o -> Texto.normalizar(o.getTitulo())))
                 .limit(MAXIMO_RECOMENDACOES)
-                .map(o -> new Recomendacao(o, motivo(o, areaDoVinculo, leiturasPorArea)))
+                .map(o -> new Recomendacao(o, motivo(o, areasDosVinculos, leiturasPorArea)))
                 .collect(Collectors.toList());
         if (!sugestoes.isEmpty()) {
             return sugestoes;
@@ -150,9 +147,9 @@ public class RelatorioServico extends ServicoBase {
                 .collect(Collectors.toList());
     }
 
-    private String motivo(Obra obra, Optional<AreaConhecimento> areaDoVinculo, Map<AreaConhecimento, Long> leituras) {
+    private String motivo(Obra obra, Set<AreaConhecimento> areasDosVinculos, Map<AreaConhecimento, Long> leituras) {
         List<String> partes = new ArrayList<>();
-        if (areaDoVinculo.isPresent() && areaDoVinculo.get() == obra.getArea()) {
+        if (areasDosVinculos.contains(obra.getArea())) {
             partes.add("é da área do seu curso/departamento");
         }
         long lidas = leituras.getOrDefault(obra.getArea(), 0L);
@@ -186,12 +183,11 @@ public class RelatorioServico extends ServicoBase {
             try (PrintWriter escritor = new PrintWriter(Files.newBufferedWriter(arquivo, StandardCharsets.UTF_8))) {
                 escritor.println("BIBLIOTECA UNIVERSITÁRIA - DECLARAÇÃO DE NADA CONSTA");
                 escritor.println();
-                escritor.println("Declaramos que " + usuario.getNome() + ", " + usuario.getVinculo().getDescricaoTipo()
-                        + ", " + usuario.getVinculo().getTipoIdentificador() + " "
-                        + usuario.getVinculo().getIdentificador() + ",");
+                escritor.println("Declaramos que " + usuario.getNome() + ", " + usuario.descreverVinculos() + ",");
                 escritor.println("não possui empréstimos em aberto nem débitos com a biblioteca nesta data.");
                 escritor.println();
-                escritor.println("Emitida em " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+                escritor.println(
+                        "Emitida em " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
             }
         } catch (IOException e) {
             throw new PersistenciaException("Não foi possível gravar a declaração: " + e.getMessage(), e);

@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-
 public abstract class ServicoBase {
 
     protected static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -79,6 +78,7 @@ public abstract class ServicoBase {
         return sessao.isAtiva() && sessao.getPerfil() == Perfil.BIBLIOTECARIO;
     }
 
+    /** No perfil de leitor, só é possível agir sobre os próprios registros. */
     protected void exigirDonoOuAtendimento(Usuario dono) throws AcessoNegadoException {
         Usuario usuario = exigirLogin();
         if (!emAtendimento() && !usuario.equals(dono)) {
@@ -92,7 +92,7 @@ public abstract class ServicoBase {
     }
 
     protected void exigirVinculoVigente(Usuario leitor) throws LeitorBloqueadoException {
-        if (!leitor.getVinculo().estaVigente(hoje())) {
+        if (!leitor.temVinculoVigente(hoje())) {
             throw new LeitorBloqueadoException("O vínculo de " + leitor.getNome()
                     + " não está vigente. Procure a coordenação do curso ou o setor de pessoal.");
         }
