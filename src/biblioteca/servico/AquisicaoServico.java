@@ -46,7 +46,7 @@ public class AquisicaoServico extends ServicoBase {
                     + existente.getInteressados().size() + " interessados.";
         }
 
-        int limite = leitor.getVinculo().getLimiteSolicitacoesAquisicao();
+        int limite = leitor.getLimiteSolicitacoesAquisicao(hoje());
         long minhasEmAberto = dados.solicitacoes().stream()
                 .filter(s -> s.isEmAberto() && s.getSolicitante().equals(leitor)).count();
         if (minhasEmAberto >= limite) {
