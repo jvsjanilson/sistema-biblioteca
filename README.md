@@ -51,24 +51,9 @@ O diagrama de classes está em `docs/diagrama-classes.md`.
 - Reativação de contas e obras desativadas.
 
 ## Situações de risco
+A análise considera o sistema em cenário real de produção, reunindo dois riscos já mitigados na implementação atual e três riscos em aberto para escala.
 
-### 1. Leitor mexendo em registro de outra pessoa
-
-- **Situação:** Pedro, logado como leitor, tenta cancelar a reserva da Ana ou renovar um empréstimo que não é dele, informando o ID do registro.
-- **Problema:** o menu só mostra os registros do próprio leitor, mas se a verificação ficasse só no menu, bastaria chegar à operação com outro ID.
-- **Impacto:** um leitor cancela a reserva de outro para passar na frente da fila, ou age em nome de outra pessoa.
-- **Mitigação:** a permissão é conferida na própria operação, e não no menu. Renovar, cancelar reserva, comunicar perda e cancelar agendamento verificam se o registro é do leitor logado e, se não for, lançam `AcessoNegadoException`.
-- **Classes:** `ServicoBase`, `Sessao`, `CirculacaoServico`, `SalaServico`.
-
-### 2. Atendente que tenta favorecer a si mesmo
-
-- **Situação:** Lia é aluna e bolsista da biblioteca, então tem perfil de atendimento. Ela está com uma multa e quer pegar um livro.
-- **Problema:** como atendente, ela tem acesso às opções "Abonar multa" e "Registrar empréstimo" e poderia usá-las para si mesma.
-- **Impacto:** multas perdoadas sem motivo e bloqueios que não valem para quem trabalha no balcão.
-- **Mitigação:** o abono de multa e o empréstimo são recusados quando o atendente é o próprio leitor. O abono também exige justificativa e guarda quem o concedeu.
-- **Classes:** `Multa`, `Emprestimo`, `Usuario`, `CirculacaoServico`.
-
-### 3. Bolsista que perde a bolsa e continua com acesso
+### 1. Bolsista que perde a bolsa e continua com acesso *(implementada)*
 
 - **Situação:** Lia conclui o curso ou deixa de ser bolsista, mas a conta dela continua com o perfil de atendimento.
 - **Problema:** se o sistema olhasse só o perfil guardado na conta, ela continuaria entrando como atendente.
@@ -76,18 +61,34 @@ O diagrama de classes está em `docs/diagrama-classes.md`.
 - **Mitigação:** para entrar como atendente, a pessoa precisa ter um vínculo vigente que atue na biblioteca (bolsista ou servidor lotado nela). O sistema também não deixa tirar a bolsa ou encerrar esse vínculo enquanto o perfil de atendimento existir, a não ser que outro vínculo da pessoa também atue na biblioteca.
 - **Classes:** `Usuario`, `Vinculo`, `AutenticacaoServico`, `UsuarioServico`.
 
-### 4. Devolução de um livro que tem fila
+### 2. Atendente que altera o próprio vínculo *(em aberto)*
+
+- **Situação:** Lia é bolsista e atendente. O curso dela termina mês que vem e, com isso, ela perderia o acesso de atendente e o direito de pegar livros.
+- **Problema:** em "Usuários → Editar cadastro", `UsuarioServico.atualizarVinculo` confere apenas se quem edita tem perfil de atendimento, sem verificar se a pessoa está editando a própria conta. A Lia consegue adiar a própria data de conclusão em dois anos — diferente do abono de multa e do empréstimo, em que o sistema já bloqueia o autoatendimento.
+- **Impacto:** ela continua operando como atendente depois de formada e contorna a proteção da situação 1 pela porta dos fundos.
+- **Mitigação:** impedir em `UsuarioServico.atualizarVinculo` que o atendente edite o próprio vínculo (lançando `AcessoNegadoException`) e obter a data de conclusão diretamente da base acadêmica (SIGAA), em vez de permitir digitação manual no balcão.
+- **Classes:** `UsuarioServico`, `Usuario`, `Vinculo`.
+
+### 3. Devolução de um livro que tem fila *(implementada)*
 
 - **Situação:** Rui devolve o único exemplar de "Código Limpo". Ana está na fila há três dias, e Pedro está no balcão pedindo o mesmo livro.
-- **Problema:** se a devolução só colocasse o exemplar de volta como disponível, ele poderia ser emprestado ao Pedro, que chegou depois.
+- **Problema:** se a devolução só colocasse o exemplar de volta como `DISPONIVEL`, ele poderia ser emprestado ao Pedro, que chegou depois.
 - **Impacto:** a fila perde o sentido e a Ana perde a vez.
-- **Mitigação:** na devolução, o exemplar passa para "aguardando retirada" e fica separado para a primeira pessoa da fila. O exemplar só muda de situação pelas transições permitidas, e um exemplar separado só pode ser emprestado a quem reservou.
+- **Mitigação:** na devolução, o exemplar passa para `AGUARDANDO_RETIRADA` e fica separado para a primeira pessoa da fila. O exemplar só muda de estado pelas transições permitidas em `SituacaoExemplar.podeMudarPara`, e um exemplar separado só pode ser emprestado a quem reservou.
 - **Classes:** `Exemplar`, `SituacaoExemplar`, `Reserva`, `CirculacaoServico`.
 
-### 5. Dois balcões emprestando o último exemplar ao mesmo tempo
+### 4. Busca lenta no catálogo na primeira semana de aula *(em aberto)*
 
-- **Situação:** na primeira semana do semestre, dois atendentes, em balcões diferentes, registram ao mesmo tempo o empréstimo do último exemplar de "Cálculo, Volume 1" para duas pessoas.
-- **Problema:** o empréstimo primeiro verifica se o exemplar está disponível e só depois grava. Entre a verificação e a gravação de um balcão, o outro balcão também verifica e encontra o exemplar ainda disponível.
-- **Impacto:** o mesmo exemplar fica emprestado para duas pessoas. Uma delas sai sem o livro e ainda pode receber multa por um livro que nunca levou.
-- **Mitigação:** guardar um número de versão no registro do exemplar (lock otimista). A gravação só é aceita se a versão ainda for a mesma da verificação; a segunda é recusada com `ExemplarIndisponivelException`, e o leitor é orientado a entrar na fila. O mesmo vale para duas pessoas agendando a mesma sala no mesmo horário, com `HorarioIndisponivelException`. Hoje o sistema é usado em um terminal por vez, então essa é a mitigação prevista para quando houver vários balcões.
-- **Classes:** `Exemplar`, `Emprestimo`, `CirculacaoServico`, `AgendamentoSala`, `SalaServico`.
+- **Situação:** na primeira semana de aula, milhares de alunos pesquisam ao mesmo tempo, no catálogo, os livros da bibliografia das disciplinas.
+- **Problema:** a busca em `AcervoServico.pesquisar` procura por correspondência parcial ("título contém o termo") e percorre o acervo inteiro a cada consulta (`Repositorio.filtrar`). Mesmo em um banco de dados relacional, uma busca por substring no meio do texto não aproveita um índice comum e força a varredura completa da tabela.
+- **Impacto:** o catálogo público fica lento ou indisponível justamente na semana de maior procura, e o atendimento no balcão, que usa a mesma busca, também trava.
+- **Mitigação:** criar um índice invertido por palavra (busca *full-text*) para localizar obras sem varrer todos os registros e aplicar cache para as consultas mais repetidas, já que nessa semana milhares de alunos procuram exatamente os mesmos títulos.
+- **Classes:** `AcervoServico`, `Repositorio`, `Obra`.
+
+### 5. Concorrência alta pelas Salas Multimídia *(em aberto)*
+
+- **Situação:** em semana de provas, assim que abre a janela de 7 dias de antecedência, dezenas de estudantes tentam agendar ao mesmo tempo a Sala Multimídia 1 para o horário das 14h às 17h.
+- **Problema:** `SalaServico` primeiro percorre os agendamentos existentes verificando sobreposição com `AgendamentoSala.conflitaCom` e só depois grava o novo registro. Entre a verificação e a gravação de um pedido, outra requisição simultânea também encontra o horário livre e passa pela validação.
+- **Impacto:** dois grupos diferentes recebem confirmação para a mesma sala no mesmo horário, gerando conflito físico na hora do uso e obrigando um deles a perder o horário de estudo.
+- **Mitigação:** aplicar controle de concorrência na gravação — com trava otimista (controle de versão na agenda da sala) ou restrição de exclusão por intervalo de horário no banco de dados — para que apenas o primeiro agendamento seja efetivado e os demais sejam recusados com `HorarioIndisponivelException`.
+- **Classes:** `Sala`, `AgendamentoSala`, `SalaServico`.
