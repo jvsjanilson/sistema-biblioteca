@@ -3,7 +3,7 @@
 | Integrante | Matrícula |
 |---|---|
 | Bruno Cézar de Oliveira Rodrigues | 20250052728 |
-| Janilson Valera de Souza | 20250052764 |
+| Janilson Varela de Souza | 20250052764 |
 | Sibelle Licianne Galina | 20250052791 |
 
 **Repositório:** https://github.com/jvsjanilson/sistema-biblioteca.git
